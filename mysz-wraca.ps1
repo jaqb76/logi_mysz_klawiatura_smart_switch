@@ -1,236 +1,53 @@
-# Odsyla mysz MX Master na wybrany kanal Easy-Switch. Nic nie instaluje i nie wymaga administratora.
-#
-#   .\mysz-wraca.ps1            tylko sprawdza, czy to moze dzialac (niczego nie zmienia)
-#   .\mysz-wraca.ps1 -Powrot    od razu odsyla mysz na kanal 3
-#   .\mysz-wraca.ps1 -Pilnuj    czeka i odsyla mysz, gdy klawiatura sie rozlaczy (Ctrl+C konczy)
-param(
-    [switch]$Powrot,
-    [switch]$Pilnuj,
-    [ValidateRange(1, 3)][int]$Kanal = 3
-)
-$ErrorActionPreference = 'Stop'
+# Gdy klawiatura MX Keys rozlaczy sie z tym komputerem, odsyla mysz MX Master 3S na kanal 3.
+# Oba urzadzenia przez Bluetooth. Ctrl+C konczy.
+$kanal = 3
 
-if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-    Write-Host "Ten komputer ogranicza PowerShell ($($ExecutionContext.SessionState.LanguageMode)). Skrypt tu nie zadziala."
-    exit 1
-}
-
-Add-Type -TypeDefinition @'
+Add-Type @'
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Collections.Concurrent;
-using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+public static class Mysz {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFileW(string p, uint a, uint s, IntPtr x, uint d, uint f, IntPtr t);
+    [DllImport("kernel32.dll")] static extern bool ReadFile(SafeFileHandle h, byte[] b, int n, out int got, IntPtr o);
+    [DllImport("kernel32.dll")] static extern bool WriteFile(SafeFileHandle h, byte[] b, int n, out int got, IntPtr o);
+    [DllImport("kernel32.dll")] static extern bool CancelIoEx(SafeFileHandle h, IntPtr o);
 
-public class LogiDevice : IDisposable {
-    [StructLayout(LayoutKind.Sequential)] struct IfData { public int cb; public Guid g; public int flags; public IntPtr r; }
-    [StructLayout(LayoutKind.Sequential)] struct Caps {
-        public ushort usage, page, inLen, outLen, featLen;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 40)] public ushort[] rest;
+    static bool Send(SafeFileHandle h, params byte[] m) {
+        int n; Array.Resize(ref m, 20);
+        return WriteFile(h, m, 20, out n, IntPtr.Zero);
     }
-    [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid g);
-    [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr p);
-    [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(IntPtr p);
-    [DllImport("hid.dll")] static extern int HidP_GetCaps(IntPtr p, out Caps c);
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern IntPtr SetupDiGetClassDevsW(ref Guid g, IntPtr e, IntPtr w, int f);
-    [DllImport("setupapi.dll")] static extern bool SetupDiEnumDeviceInterfaces(IntPtr s, IntPtr d, ref Guid g, int i, ref IfData o);
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode)] static extern bool SetupDiGetDeviceInterfaceDetailW(IntPtr s, ref IfData d, IntPtr b, int n, out int need, IntPtr x);
-    [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(IntPtr s);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern SafeFileHandle CreateFileW(string p, uint acc, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
 
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadFile(SafeFileHandle h, byte[] b, int n, out int got, IntPtr o);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteFile(SafeFileHandle h, byte[] b, int n, out int got, IntPtr o);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool CancelIoEx(SafeFileHandle h, IntPtr o);
-
-    public string Path, Name;
-    public byte Index;
-    SafeFileHandle rd, wr;
-    BlockingCollection<byte[]> inbox = new BlockingCollection<byte[]>();
-
-    static List<string> Paths() {
-        var res = new List<string>();
-        Guid g; HidD_GetHidGuid(out g);
-        IntPtr set = SetupDiGetClassDevsW(ref g, IntPtr.Zero, IntPtr.Zero, 0x12);
-        for (int i = 0; ; i++) {
-            var d = new IfData(); d.cb = Marshal.SizeOf(typeof(IfData));
-            if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref g, i, ref d)) break;
-            int need; SetupDiGetDeviceInterfaceDetailW(set, ref d, IntPtr.Zero, 0, out need, IntPtr.Zero);
-            if (need <= 0) continue;
-            IntPtr b = Marshal.AllocHGlobal(need);
-            Marshal.WriteInt32(b, IntPtr.Size == 8 ? 8 : 6);
-            int n2;
-            if (SetupDiGetDeviceInterfaceDetailW(set, ref d, b, need, out n2, IntPtr.Zero))
-                res.Add(Marshal.PtrToStringUni(new IntPtr(b.ToInt64() + 4)));
-            Marshal.FreeHGlobal(b);
+    public static bool Wyslij(string path, int kanal) {
+        using (var r = CreateFileW(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
+        using (var w = CreateFileW(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+            if (r.IsInvalid || w.IsInvalid) return false;
+            var b = new byte[20];
+            var odp = Task.Run(() => { int n; while (ReadFile(r, b, 20, out n, IntPtr.Zero)) if (b[2] == 0 && b[3] == 0x0C) return b[4]; return (byte)0; });
+            // Zapytaj o numer funkcji 0x1814 (zmiana kanalu), potem jej uzyj.
+            bool ok = Send(w, 0x11, 0xFF, 0, 0x0C, 0x18, 0x14) && odp.Wait(1000) && odp.Result != 0
+                   && Send(w, 0x11, 0xFF, odp.Result, 0x1C, (byte)(kanal - 1));
+            CancelIoEx(r, IntPtr.Zero);
+            return ok;
         }
-        SetupDiDestroyDeviceInfoList(set);
-        return res;
     }
-
-    // Logitech control channels only (20-byte vendor reports), never the typing or pointer channels.
-    public static List<string> ControlPaths() {
-        var res = new List<string>();
-        foreach (string p in Paths()) {
-            string l = p.ToLowerInvariant();
-            if (!l.Contains("vid&02046d") && !l.Contains("vid_046d")) continue;
-            using (var h = CreateFileW(p, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
-                IntPtr pre; Caps c;
-                if (h.IsInvalid || !HidD_GetPreparsedData(h, out pre)) continue;
-                HidP_GetCaps(pre, out c); HidD_FreePreparsedData(pre);
-                if (c.page >= 0xFF00 && c.inLen == 20 && c.outLen == 20) res.Add(p);
-            }
-        }
-        return res;
-    }
-
-    static SafeFileHandle Open(string path) {
-        var h = CreateFileW(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-        if (h.IsInvalid) throw new IOException("Brak dostepu, blad Windows " + Marshal.GetLastWin32Error());
-        return h;
-    }
-
-    // Separate handles: a waiting read would otherwise block the write.
-    public LogiDevice(string path, byte index) {
-        Path = path; Index = index;
-        rd = Open(path); wr = Open(path);
-        var t = new Thread(() => {
-            try {
-                while (true) {
-                    var b = new byte[20]; int got;
-                    if (!ReadFile(rd, b, 20, out got, IntPtr.Zero)) break;
-                    if (got >= 7) inbox.Add(b);
-                }
-            } catch (ObjectDisposedException) { }
-        });
-        t.IsBackground = true; t.Start();
-    }
-
-    // Returns null when the device does not answer.
-    byte[] Ask(byte feature, byte func, bool reply, params byte[] args) {
-        var m = new byte[20];
-        m[0] = 0x11; m[1] = Index; m[2] = feature; m[3] = (byte)(func << 4 | 0x0C);
-        Array.Copy(args, 0, m, 4, args.Length);
-        byte[] d; int n;
-        while (inbox.TryTake(out d)) { }
-        if (!WriteFile(wr, m, 20, out n, IntPtr.Zero)) return null;
-        if (!reply) return m;
-        var t = Stopwatch.StartNew();
-        while (t.ElapsedMilliseconds < 700) {
-            if (!inbox.TryTake(out d, Math.Max(1, 700 - (int)t.ElapsedMilliseconds))) return null;
-            if (d[1] != Index) continue;
-            if (d[2] == feature && d[3] == m[3]) { var r = new byte[16]; Array.Copy(d, 4, r, 0, 16); return r; }
-            if (d[2] == 0xFF && d[3] == feature && d[4] == m[3]) return null;
-        }
-        return null;
-    }
-
-    byte Feature(int id) {
-        var r = Ask(0, 0, true, (byte)(id >> 8), (byte)id);
-        return r == null ? (byte)0 : r[0];
-    }
-
-    public bool ReadName() {
-        byte f = Feature(0x0005);
-        if (f == 0) return false;
-        var r = Ask(f, 0, true);
-        if (r == null) return false;
-        int n = r[0]; var sb = new StringBuilder();
-        while (sb.Length < n) {
-            r = Ask(f, 1, true, (byte)sb.Length);
-            if (r == null) return false;
-            sb.Append(Encoding.ASCII.GetString(r, 0, Math.Min(16, n - sb.Length)));
-        }
-        Name = sb.ToString();
-        return true;
-    }
-
-    public int Channel() {
-        byte f = Feature(0x1814);
-        if (f == 0) return 0;
-        var r = Ask(f, 0, true);
-        return r == null ? 0 : r[1] + 1;
-    }
-
-    public bool GoTo(int channel) {
-        byte f = Feature(0x1814);
-        return f != 0 && Ask(f, 1, false, (byte)(channel - 1)) != null;
-    }
-
-    public void Dispose() { CancelIoEx(rd, IntPtr.Zero); rd.Dispose(); wr.Dispose(); }
 }
 '@
 
-function Find-Once([string]$Prefix) {
-    foreach ($p in [LogiDevice]::ControlPaths()) {
-        # Bluetooth: one device, index 255. Bolt dongle: up to six devices.
-        $indexes = if ($p -match 'pid_c548') { 1..6 } else { @(255) }
-        foreach ($i in $indexes) {
-            $d = $null
-            try {
-                $d = New-Object LogiDevice $p, ([byte]$i)
-                if ($d.ReadName() -and $d.Name -like "$Prefix*") { return $d }
-            } catch { Write-Verbose "$p : $_" }
-            if ($d) { $d.Dispose() }
-        }
+$klawiatura = (Get-PnpDevice -Class Bluetooth | Where-Object { $_.InstanceId -like 'BTHLE\DEV_*' -and $_.FriendlyName -like 'MX Keys*' }).InstanceId
+$mysz = (Get-PnpDevice -Class HIDClass | Where-Object InstanceId -like 'HID\*VID&02046D_PID&B034*&COL02\*').InstanceId |
+    ForEach-Object { '\\?\' + $_.Replace('\', '#') + '#{4d1e55b2-f16f-11cf-88cb-001111000030}' }
+if (-not $klawiatura -or -not $mysz) { 'Nie widze klawiatury lub myszy w Bluetooth.'; exit 1 }
+
+'Pilnuje. Ctrl+C konczy.'
+$byla = $false
+while ($true) {
+    $jest = (Get-PnpDeviceProperty -InstanceId $klawiatura -KeyName '{83DA6326-97A6-4088-9453-A1923F573B29} 15').Data -contains $true
+    if ($byla -and -not $jest) {
+        $ok = $false
+        foreach ($i in 1..3) { foreach ($m in $mysz) { if (-not $ok) { $ok = [Mysz]::Wyslij($m, $kanal) } } }
+        "$(Get-Date -Format T) " + $(if ($ok) { 'mysz odeslana' } else { 'mysz nie odpowiada' })
     }
+    $byla = $jest
+    Start-Sleep -Milliseconds 500
 }
-
-# A sleeping device may miss the first question, so ask up to three times.
-function Find-Logi([string]$Prefix) {
-    foreach ($try in 1..3) {
-        $found = Find-Once $Prefix
-        if ($found) { return $found }
-    }
-}
-
-function Send-Mouse {
-    $m = Find-Logi 'MX Master'
-    if (-not $m) { Write-Host "$(Get-Date -Format HH:mm:ss) Mysz nie jest polaczona z tym komputerem"; return }
-    try {
-        if ($m.Channel() -eq $Kanal) { Write-Host "$(Get-Date -Format HH:mm:ss) Mysz jest juz na kanale $Kanal"; return }
-        if ($m.GoTo($Kanal)) { Write-Host "$(Get-Date -Format HH:mm:ss) Wyslano mysz na kanal $Kanal" }
-        else { Write-Host "$(Get-Date -Format HH:mm:ss) Mysz nie przyjela polecenia" }
-    } finally { $m.Dispose() }
-}
-
-$connectedKey = '{83DA6326-97A6-4088-9453-A1923F573B29} 15'
-function Get-KeyboardIds {
-    @(Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue |
-        Where-Object { $_.InstanceId -like 'BTHLE\DEV_*' -and $_.FriendlyName -like 'MX Keys*' } |
-        ForEach-Object InstanceId)
-}
-function Test-Keyboard($Ids) {
-    foreach ($id in $Ids) {
-        if ((Get-PnpDeviceProperty -InstanceId $id -KeyName $connectedKey -ErrorAction SilentlyContinue).Data -eq $true) { return $true }
-    }
-    $false
-}
-
-if ($Powrot) { Send-Mouse; exit }
-
-$ids = Get-KeyboardIds
-if ($Pilnuj) {
-    if (-not $ids) { Write-Host 'Nie widze klawiatury MX Keys w Bluetooth tego komputera.'; exit 1 }
-    Write-Host "Pilnuje klawiatury. Gdy sie rozlaczy, mysz pojdzie na kanal $Kanal. Ctrl+C konczy."
-    $was = Test-Keyboard $ids
-    while ($true) {
-        Start-Sleep -Milliseconds 500
-        $now = Test-Keyboard $ids
-        if ($was -and -not $now) { Write-Host "$(Get-Date -Format HH:mm:ss) Klawiatura sie rozlaczyla"; Send-Mouse }
-        elseif ($now -and -not $was) { Write-Host "$(Get-Date -Format HH:mm:ss) Klawiatura polaczona" }
-        $was = $now
-    }
-}
-
-Write-Host "Kanaly sterujace Logitech: $([LogiDevice]::ControlPaths().Count)"
-Write-Host "Klawiatura w Bluetooth: $(if (-not $ids) { 'brak' } elseif (Test-Keyboard $ids) { 'polaczona' } else { 'sparowana, rozlaczona' })"
-$m = Find-Logi 'MX Master'
-if ($m) {
-    Write-Host "Mysz: $($m.Name), kanal $($m.Channel()). Skrypt moze nia sterowac."
-    $m.Dispose()
-} else { Write-Host 'Mysz: nie odpowiada. Porusz nia na tym komputerze i sprobuj jeszcze raz.' }

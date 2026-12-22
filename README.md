@@ -15,21 +15,18 @@ Projekt eksperymentalny, sprawdzany na MX Keys S, MX Master 3S i donglu Logi Bol
 | Co | Stan |
 |---|---|
 | Odczyt urządzeń i kanałów przez dongle Bolt | działa |
-| Przełączenie myszy na inny kanał przez dongle Bolt (`mysz-wraca.ps1 -Powrot`) | działa |
-| Odczyt i przełączenie myszy przez Bluetooth (`mysz-wraca.ps1 -Powrot`) | działa |
-| `mysz-wraca.ps1 -Pilnuj` (automatyczny powrót przez Bluetooth) | działa; dłuższa praca i uśpienie klawiatury niesprawdzone |
+| Automatyczny powrót myszy przez Bluetooth (`mysz-wraca.ps1`) | działał w dłuższej wersji; po skróceniu do sprawdzenia |
 | `easyswitch.py` (mysz za klawiaturą) | uruchamia się, przełączenie niepotwierdzone |
 
 ## mysz-wraca.ps1
 
-Jeden plik, Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora.
+Jeden plik, Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora. Klawiatura MX Keys i mysz MX Master 3S muszą być sparowane z tym komputerem przez Bluetooth.
 
 ```powershell
-.\mysz-wraca.ps1                    # tylko sprawdza, niczego nie zmienia
-.\mysz-wraca.ps1 -Powrot            # od razu odsyła mysz na kanał 3
-.\mysz-wraca.ps1 -Powrot -Kanal 1   # to samo, na wybrany kanał
-.\mysz-wraca.ps1 -Pilnuj            # odsyła mysz, gdy klawiatura Bluetooth się rozłączy
+.\mysz-wraca.ps1
 ```
+
+Zostaw okno otwarte. Gdy klawiatura się rozłączy, mysz przejdzie na kanał 3. Inny kanał ustawisz w zmiennej `$kanal` na początku pliku.
 
 Skrypt widzi tylko rozłączenie klawiatury, a nie wciśnięty klawisz. Odeśle więc mysz także wtedy, gdy klawiatura zaśnie, wyłączy się albo przejdzie na inny kanał.
 
