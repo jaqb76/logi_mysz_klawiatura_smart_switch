@@ -16,8 +16,8 @@ Projekt eksperymentalny, sprawdzany na MX Keys S, MX Master 3S i donglu Logi Bol
 |---|---|
 | Odczyt urządzeń i kanałów przez dongle Bolt | działa |
 | Przełączenie myszy na inny kanał przez dongle Bolt (`mysz-wraca.ps1 -Powrot`) | działa |
-| Sterowanie myszą przez Bluetooth | niesprawdzone |
-| `mysz-wraca.ps1 -Pilnuj` (automatyczny powrót) | uruchamia się, powrót niesprawdzony |
+| Odczyt i przełączenie myszy przez Bluetooth (`mysz-wraca.ps1 -Powrot`) | działa |
+| `mysz-wraca.ps1 -Pilnuj` (automatyczny powrót przez Bluetooth) | działa; dłuższa praca i uśpienie klawiatury niesprawdzone |
 | `easyswitch.py` (mysz za klawiaturą) | uruchamia się, przełączenie niepotwierdzone |
 
 ## mysz-wraca.ps1
