@@ -54,3 +54,7 @@ Jeśli na komputerze działa Options+ z włączonym Enhanced Easy-Switch, `easys
 Skrypty wysyłają komunikaty HID++ 2.0. Mysz zmienia kanał przez funkcję `0x1814` (Change Host), a nazwy komputerów odczytuje się przez `0x1815` (Hosts Info). Otwierany jest tylko kanał sterujący urządzenia, więc skrypty nie widzą pisanego tekstu.
 
 Projekt nie jest powiązany z firmą Logitech.
+
+## Licencja
+
+[MIT](LICENSE)
