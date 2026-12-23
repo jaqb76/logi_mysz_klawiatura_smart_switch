@@ -6,7 +6,7 @@ Skrypty dla Windows, które przełączają mysz Logitech razem z klawiaturą mi�
 
 Klawisze Easy-Switch 1/2/3 przełączają tylko klawiaturę. Logi Options+ (Enhanced Easy-Switch) potrafi wysłać mysz za klawiaturą, ale polecenie może wydać tylko komputer, z którym mysz jest w danej chwili połączona. Jeśli na drugim komputerze nie ma Options+, mysz tam zostaje.
 
-`mysz-wraca.ps1` ma działać na tym drugim komputerze i odsyłać mysz z powrotem.
+`mysz-wraca.ps1` działa na tym drugim komputerze i wysyła mysz tam, dokąd przechodzi klawiatura.
 
 ## Stan
 
@@ -15,20 +15,21 @@ Projekt eksperymentalny, sprawdzany na MX Keys S, MX Master 3S i donglu Logi Bol
 | Co | Stan |
 |---|---|
 | Odczyt urządzeń i kanałów przez dongle Bolt | działa |
-| Automatyczny powrót myszy przez Bluetooth (`mysz-wraca.ps1`) | działał w dłuższej wersji; po skróceniu do sprawdzenia |
+| `mysz-wraca.ps1` przez Bluetooth, przejście na kanał 3 | działa |
+| `mysz-wraca.ps1` przez Bluetooth, przejście na inne kanały | niesprawdzone (przez dongle Bolt rozpoznaje kanały 1 i 2) |
 | `easyswitch.py` (mysz za klawiaturą) | uruchamia się, przełączenie niepotwierdzone |
 
 ## mysz-wraca.ps1
 
-Jeden plik, Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora. Klawiatura MX Keys i mysz MX Master 3S muszą być sparowane z tym komputerem przez Bluetooth.
+Jeden plik, Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora. Klawiatura MX Keys S i mysz MX Master 3S muszą być sparowane z tym komputerem przez Bluetooth.
 
 ```powershell
 .\mysz-wraca.ps1
 ```
 
-Zostaw okno otwarte. Gdy klawiatura się rozłączy, mysz przejdzie na kanał 3. Inny kanał ustawisz w zmiennej `$kanal` na początku pliku.
+Zostaw okno otwarte i napisz coś na klawiaturze. Po komunikacie `Slysze klawiature` klawisze Easy-Switch 1/2/3 przełączają też mysz. Na każdym kanale mysz powinna mieć sparowany ten sam komputer co klawiatura.
 
-Skrypt widzi tylko rozłączenie klawiatury, a nie wciśnięty klawisz. Odeśle więc mysz także wtedy, gdy klawiatura zaśnie, wyłączy się albo przejdzie na inny kanał.
+Skrypt reaguje na numer kanału, który klawiatura ogłasza tuż przed przełączeniem, a nie na samo rozłączenie. Uśpienie klawiatury nie powinno więc przełączać myszy.
 
 Na komputerze firmowym upewnij się najpierw, że zasady pozwalają uruchamiać własne skrypty.
 
@@ -48,7 +49,7 @@ Jeśli na komputerze działa Options+ z włączonym Enhanced Easy-Switch, `easys
 
 ## Jak to działa
 
-Skrypty wysyłają komunikaty HID++ 2.0. Mysz zmienia kanał przez funkcję `0x1814` (Change Host), a nazwy komputerów odczytuje się przez `0x1815` (Hosts Info). Otwierany jest tylko kanał sterujący urządzenia, więc skrypty nie widzą pisanego tekstu.
+Skrypty wysyłają komunikaty HID++ 2.0. Mysz zmienia kanał przez funkcję `0x1814` (Change Host). Tą samą funkcją klawiatura ogłasza, z którego kanału na który przechodzi. Nazwy komputerów odczytuje się przez `0x1815` (Hosts Info). Otwierany jest tylko kanał sterujący urządzenia, więc skrypty nie widzą pisanego tekstu.
 
 Projekt nie jest powiązany z firmą Logitech.
 
