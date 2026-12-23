@@ -23,11 +23,9 @@ public class Logi {
                 using (new Timer(x => { if (l.f == 0) l.Send(0x11, dev, 0, 0x0C, 0x18, 0x14); }, null, 0, 1000))
                     while (ReadFile(r, b, 20, out n, IntPtr.Zero)) {
                         if (b[1] != dev) continue;
-                        if (b[2] == 0 && b[3] == 0x0C && b[4] != 0) {
-                            l.f = b[4]; if (!klawiatura) mysz = l;
-                            Console.WriteLine(klawiatura ? "Klawiatura gotowa" : "Mysz gotowa");
-                        } else if (klawiatura && l.f != 0 && b[2] == l.f && b[3] == 0 && b[4] != b[5])
-                            Console.WriteLine("Kanal {0}: {1}", b[5] + 1, mysz != null && mysz.Send(0x11, dev, mysz.f, 0x1C, b[5]) ? "mysz odeslana" : "mysz nie odpowiada");
+                        if (b[2] == 0 && b[3] == 0x0C && b[4] != 0) { l.f = b[4]; if (!klawiatura) mysz = l; }
+                        else if (klawiatura && mysz != null && l.f != 0 && b[2] == l.f && b[3] == 0 && b[4] != b[5])
+                            mysz.Send(0x11, dev, mysz.f, 0x1C, b[5]);
                     }
         }) { IsBackground = true }.Start();
     }

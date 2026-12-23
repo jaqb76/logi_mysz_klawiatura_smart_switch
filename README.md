@@ -15,7 +15,7 @@ Projekt eksperymentalny, sprawdzany na MX Keys S, MX Master 3S i donglu Logi Bol
 | Co | Stan |
 |---|---|
 | Odczyt urządzeń i kanałów przez dongle Bolt | działa |
-| `mysz-wraca.ps1` przez Bluetooth | poprzednia, dłuższa wersja działała na kanale 3; obecna niesprawdzona |
+| `mysz-wraca.ps1` przez Bluetooth | działa (sprawdzone przed usunięciem komunikatów) |
 | Kod z `mysz-wraca.ps1` przez dongle Bolt (kopia testowa) | działa, kanały 1 i 2 |
 | `easyswitch.py` (mysz za klawiaturą) | uruchamia się, przełączenie niepotwierdzone |
 
@@ -27,9 +27,11 @@ Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administra
 .\mysz-wraca.ps1
 ```
 
-Zostaw okno otwarte, napisz coś na klawiaturze i porusz myszą. Po komunikatach `Klawiatura gotowa` i `Mysz gotowa` klawisze Easy-Switch 1/2/3 przełączają też mysz. Na każdym kanale mysz powinna mieć sparowany ten sam komputer co klawiatura.
+Zostaw okno otwarte. Skrypt niczego nie wypisuje. Napisz coś na klawiaturze i porusz myszą, a po paru sekundach klawisze Easy-Switch 1/2/3 przełączają też mysz. Na każdym kanale mysz powinna mieć sparowany ten sam komputer co klawiatura.
 
 Skrypt reaguje na numer kanału, który klawiatura ogłasza tuż przed przełączeniem, a nie na samo rozłączenie. Uśpienie klawiatury nie powinno więc przełączać myszy.
+
+Jeśli pojawi się błąd, że typ `Logi` już istnieje, uruchom skrypt w nowym oknie PowerShella.
 
 ### Bez okna
 
