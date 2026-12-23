@@ -15,21 +15,29 @@ Projekt eksperymentalny, sprawdzany na MX Keys S, MX Master 3S i donglu Logi Bol
 | Co | Stan |
 |---|---|
 | Odczyt urządzeń i kanałów przez dongle Bolt | działa |
-| `mysz-wraca.ps1` przez Bluetooth, przejście na kanał 3 | działa |
-| `mysz-wraca.ps1` przez Bluetooth, przejście na inne kanały | niesprawdzone (przez dongle Bolt rozpoznaje kanały 1 i 2) |
+| `mysz-wraca.ps1` przez Bluetooth | poprzednia, dłuższa wersja działała na kanale 3; obecna niesprawdzona |
+| Kod z `mysz-wraca.ps1` przez dongle Bolt (kopia testowa) | działa, kanały 1 i 2 |
 | `easyswitch.py` (mysz za klawiaturą) | uruchamia się, przełączenie niepotwierdzone |
 
 ## mysz-wraca.ps1
 
-Jeden plik, Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora. Klawiatura MX Keys S i mysz MX Master 3S muszą być sparowane z tym komputerem przez Bluetooth.
+Windows PowerShell 5.1. Niczego nie instaluje i nie wymaga uprawnień administratora. Klawiatura MX Keys S i mysz MX Master 3S muszą być sparowane z tym komputerem przez Bluetooth.
 
 ```powershell
 .\mysz-wraca.ps1
 ```
 
-Zostaw okno otwarte i napisz coś na klawiaturze. Po komunikacie `Slysze klawiature` klawisze Easy-Switch 1/2/3 przełączają też mysz. Na każdym kanale mysz powinna mieć sparowany ten sam komputer co klawiatura.
+Zostaw okno otwarte, napisz coś na klawiaturze i porusz myszą. Po komunikatach `Klawiatura gotowa` i `Mysz gotowa` klawisze Easy-Switch 1/2/3 przełączają też mysz. Na każdym kanale mysz powinna mieć sparowany ten sam komputer co klawiatura.
 
 Skrypt reaguje na numer kanału, który klawiatura ogłasza tuż przed przełączeniem, a nie na samo rozłączenie. Uśpienie klawiatury nie powinno więc przełączać myszy.
+
+### Bez okna
+
+`mysz-wraca.vbs` w tym samym folderze uruchamia skrypt w tle. Kliknij go dwukrotnie, tylko raz: każde kliknięcie dodaje kolejną kopię. Zatrzymanie:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -match 'mysz-wraca\.ps1' | ForEach-Object { Stop-Process -Id $_.ProcessId }
+```
 
 Na komputerze firmowym upewnij się najpierw, że zasady pozwalają uruchamiać własne skrypty.
 
